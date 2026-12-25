@@ -105,7 +105,10 @@ function viewPrivateProfile(uid) {
   box.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:8px">
       <span class="priv-badge" style="margin:0">🔒 Приватне досьє учасника</span>
-      <button type="button" class="secondary sm" onclick="closeModal()">✕ Закрити</button>
+      <div style="display:flex;gap:6px">
+        ${isTopLeadership() ? `<button type="button" class="sm" onclick="editMemberModal('${m.id}')">✎ Редагувати</button>` : ''}
+        <button type="button" class="secondary sm" onclick="closeModal()">✕ Закрити</button>
+      </div>
     </div>
     <div class="profile-header">
       ${getAvatarHTML(m, 92)}
@@ -237,4 +240,73 @@ function saveAllowed(e) {
 
 function revokeEmail(email) {
   db.allowed = db.allowed.filter(a => a.id !== email);
+}
+
+// Редагування профілю учасника Головою МР або Заступником
+function editMemberModal(uid) {
+  if (!isTopLeadership()) return;
+  const m = db.members.find(x => x.id === uid);
+  if (!m) return;
+  const own = m.id === currentUser.id;
+  const field = (id, label, value, attrs = '') =>
+    `<div class="field"><label>${label}</label><input id="${id}" value="${escapeHtml(value || '')}" ${attrs}></div>`;
+  const select = (id, label, list, value) =>
+    `<div class="field"><label>${label}</label><select id="${id}" ${own ? 'disabled' : ''}>
+      ${list.map(x => `<option ${x === value ? 'selected' : ''}>${x}</option>`).join('')}
+    </select></div>`;
+
+  document.getElementById('modal-box').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 style="margin:0">Редагувати профіль</h3>
+      <button type="button" class="secondary sm" onclick="closeModal()">✕</button>
+    </div>
+    <form onsubmit="saveMemberEdit(event, '${m.id}')">
+      ${field('em-name', "Прізвище та Ім'я", m.name, 'required')}
+      <div class="formgrid">
+        ${select('em-unit', 'Сектор', units, m.unit)}
+        ${select('em-pos', 'Посада', ['Учасник сектору', ...LEADERSHIP_ROLES], m.position)}
+      </div>
+      <div class="formgrid">
+        ${field('em-card', 'Номер посвідчення', m.cardNumber, 'required')}
+        ${field('em-dob', 'Дата народження', m.dob, 'type="date"')}
+        ${field('em-phone', 'Телефон', m.phone)}
+        ${field('em-tg', 'Telegram', m.tg)}
+      </div>
+      <div class="field"><label>Про себе</label><textarea id="em-bio">${escapeHtml(m.bio || '')}</textarea></div>
+      <button type="submit">Зберегти зміни</button>
+    </form>`;
+  document.getElementById('modal-wrap').classList.remove('hidden');
+}
+
+function saveMemberEdit(e, uid) {
+  e.preventDefault();
+  if (!isTopLeadership()) return;
+  const m = db.members.find(x => x.id === uid);
+  if (!m) return;
+  const val = id => document.getElementById(id).value.trim();
+
+  m.name = val('em-name');
+  m.cardNumber = val('em-card');
+  m.dob = val('em-dob');
+  m.phone = val('em-phone');
+  m.tg = val('em-tg');
+  m.bio = val('em-bio');
+
+  if (m.id !== currentUser.id) {
+    m.unit = val('em-unit');
+    m.position = val('em-pos');
+  }
+
+  // Посада й сектор мають збігатися зі списком доступу
+  const entry = db.allowed.find(a => a.id === m.email);
+  if (entry) Object.assign(entry, { name: m.name, unit: m.unit, position: m.position });
+
+  if (m.id === currentUser.id) {
+    currentUser = { ...m };
+    document.getElementById('who').textContent = m.name;
+  }
+  save();
+  closeModal();
+  render();
+  viewPrivateProfile(uid);
 }
