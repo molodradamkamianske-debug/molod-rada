@@ -36,13 +36,20 @@ function page_admin_kpi(v) {
                 ${db.members.map(m => `<option value="${m.id}">${escapeHtml(m.name)} (Зараз: ${m.points} б. / міс.: ${getMemberMonthPoints(m, curMonth)} б.)</option>`).join('')}
               </select>
             </div>
+            <div class="field">
+              <label>Дія</label>
+              <select id="adj-sign">
+                <option value="1">➕ Нарахувати бали</option>
+                <option value="-1">➖ Зняти бали</option>
+              </select>
+            </div>
             <div class="formgrid">
               <div class="field">
-                <label>Зміна балів (напр. 10 або -5)</label>
-                <input id="adj-pts" type="number" required value="10">
+                <label>Кількість балів</label>
+                <input id="adj-pts" type="number" min="1" step="1" required value="10">
               </div>
               <div class="field">
-                <label>Дата нарахування</label>
+                <label>Дата</label>
                 <input id="adj-date" type="date" value="${new Date().toISOString().slice(0, 10)}" required>
               </div>
             </div>
@@ -147,7 +154,7 @@ function manualPoints(e) {
   e.preventDefault();
   if (!isLeader()) return;
   const uid = document.getElementById('adj-uid').value;
-  const pts = +document.getElementById('adj-pts').value;
+  const pts = Math.abs(+document.getElementById('adj-pts').value) * +document.getElementById('adj-sign').value;
   const dateStr = document.getElementById('adj-date').value || new Date().toISOString().slice(0, 10);
   const reason = document.getElementById('adj-reason').value.trim();
 
