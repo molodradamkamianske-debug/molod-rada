@@ -85,6 +85,12 @@ function renderTasksList() {
           Дедлайн: <b>${escapeHtml(t.due || '—')}</b>
           ${t.kpiReward ? ` · Нагорода: <b>+${t.kpiReward} б. KPI</b>` : ''}
         </div>
+        ${canEditTask(t) ? `
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+            <button type="button" class="secondary sm" onclick="editTaskModal(${t.id})">✎ Редагувати</button>
+            <button type="button" class="no sm" onclick="deleteTask(${t.id})">Видалити</button>
+          </div>
+        ` : ''}
         ${canAct && t.status !== 'Виконано' ? `
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
             ${t.status === 'Нове' ? `<button type="button" class="secondary sm" onclick="setTaskStatus(${idx}, 'У роботі')">▶ Взяти в роботу</button>` : ''}
@@ -267,6 +273,58 @@ function completeTaskWithKpi(i) {
     }
   }
 
+  save();
+  render();
+}
+
+// Редагувати й видаляти можуть Голова МР, Заступник та керівник, який створив завдання
+function canEditTask(t) {
+  return isTopLeadership() || (isLeader() && t.creatorId === currentUser.id);
+}
+
+function editTaskModal(id) {
+  const t = db.tasks.find(x => x.id === id);
+  if (!t || !canEditTask(t)) return;
+  document.getElementById('modal-box').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 style="margin:0">Редагувати завдання</h3>
+      <button type="button" class="secondary sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="notice">${escapeHtml(t.targetLabel)}</div>
+    <form onsubmit="saveTaskEdit(event, ${t.id})">
+      <div class="field"><label>Назва завдання *</label><input id="te-title" required value="${escapeHtml(t.title)}"></div>
+      <div class="field"><label>Опис</label><textarea id="te-desc">${escapeHtml(t.desc)}</textarea></div>
+      <div class="formgrid">
+        <div class="field"><label>Дедлайн *</label><input id="te-due" type="date" required value="${escapeHtml(t.due)}"></div>
+        <div class="field"><label>Бонус KPI</label><input id="te-reward" type="number" min="0" max="200" step="1" value="${Number(t.kpiReward) || 0}"></div>
+      </div>
+      <div class="field"><label>Статус</label><select id="te-status">
+        ${['Нове', 'У роботі', 'Виконано'].map(x => `<option ${x === t.status ? 'selected' : ''}>${x}</option>`).join('')}
+      </select></div>
+      <button type="submit">Зберегти зміни</button>
+    </form>`;
+  document.getElementById('modal-wrap').classList.remove('hidden');
+}
+
+function saveTaskEdit(e, id) {
+  e.preventDefault();
+  const t = db.tasks.find(x => x.id === id);
+  if (!t || !canEditTask(t)) return;
+  t.title = document.getElementById('te-title').value.trim();
+  t.desc = document.getElementById('te-desc').value.trim();
+  t.due = document.getElementById('te-due').value;
+  t.kpiReward = Math.max(0, +document.getElementById('te-reward').value || 0);
+  t.status = document.getElementById('te-status').value;
+  save();
+  closeModal();
+  render();
+}
+
+function deleteTask(id) {
+  const t = db.tasks.find(x => x.id === id);
+  if (!t || !canEditTask(t)) return;
+  if (!confirm(`Видалити завдання «${t.title}»?`)) return;
+  db.tasks = db.tasks.filter(x => x.id !== id);
   save();
   render();
 }
